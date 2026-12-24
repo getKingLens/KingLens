@@ -1,44 +1,91 @@
 import sys
 from pathlib import Path
-from PyQt5.QtWidgets import QApplication, QHBoxLayout, QWidget, QGridLayout, QPushButton
-from PyQt5.QtSvg import QSvgWidget
+from PyQt5.QtWidgets import (
+    QApplication, QMainWindow, QHBoxLayout, QWidget, 
+    QVBoxLayout, QStackedLayout, QPushButton, QAction
+)
 from gamelogic import game
-import chess.svg
 from animations import motion
+from board import Board
 
-app = QApplication(sys.argv)
-app.setStyle("Fusion")
-css = Path(__file__).parent / "style.qtcss"
-app.setStyleSheet(css.read_text(encoding="utf-8"))
-motion(app)
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("KingLens")
+        self.setProperty("class", "bg-neutral-900")
 
-janela = QWidget()
-janela.setProperty("class", "bg-neutral-900")
+        self.criar_menu()
 
-tabuleiro = QGridLayout()
-tabuleiro.setSpacing(0)
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
 
-for y in range(8):
-    for x in range(8):
-        dark = (x + y) % 2 != 0
-        peca = game.tab[y][x]
+        # Adicionado 'self.' para funcionar dentro de ao_clicar()
+        self.tabuleiro = Board()
+        self.tabuleiro.setProperty("class", "rounded-md")
+        self.tabuleiro.atualizar(game.tab)
+        self.tabuleiro.casa_clicada.connect(self.ao_clicar)
 
-        casa = QPushButton()
-        casa.setFixedSize(64, 64)
-        casa.setProperty("class", "bg-[#C36C15]" if dark else "bg-[#FFC267]")
+        side_panel = QWidget()
+        side_panel.setProperty("class", "bg-neutral-800 rounded-md")
 
-        if peca is not None:
-            layout_casa = QHBoxLayout(casa)
-            layout_casa.setContentsMargins(4, 4, 4, 4)
-            peca_img = QSvgWidget()
-            peca_img.load(chess.svg.piece(peca).encode("utf-8"))
-            layout_casa.addWidget(peca_img)
+        side_panel_layout = QVBoxLayout(side_panel)
+        self.side_panel_content = QStackedLayout()
+        side_panel_tabs = QHBoxLayout()
 
-        tabuleiro.addWidget(casa, y, x)
+        button = QPushButton("Analyze")
+        button.pressed.connect(lambda: self.side_panel_content.setCurrentIndex(0))
+        side_panel_tabs.addWidget(button)
 
-main = QHBoxLayout()
-main.addLayout(tabuleiro)
+        side_panel_layout.addLayout(side_panel_tabs)
+        side_panel_layout.addLayout(self.side_panel_content)
 
-janela.setLayout(main)
-janela.show()
-sys.exit(app.exec_())
+        main_layout = QHBoxLayout(central_widget)
+        main_layout.setSpacing(64)
+        main_layout.setContentsMargins(40, 40, 40, 40)
+        main_layout.addWidget(self.tabuleiro)
+        main_layout.addWidget(side_panel)
+
+    def criar_menu(self):
+        menubar = self.menuBar()
+        analysis_menu = menubar.addMenu("Analysis")
+        engine_submenu = analysis_menu.addMenu("Arrows")
+
+        self.best_move_action = QAction("Best Move Arrows", self)
+        self.best_move_action.setCheckable(True)
+        self.best_move_action.setChecked(True)
+        engine_submenu.addAction(self.best_move_action)
+        self.prev_move_action = QAction("Previous Move Arrows", self)
+        self.prev_move_action.setCheckable(True)
+        self.prev_move_action.setChecked(False)
+        engine_submenu.addAction(self.prev_move_action)
+        self.attackers_action = QAction("Attackers Arrows", self)
+        self.attackers_action.setCheckable(True)
+        self.attackers_action.setChecked(True)
+        engine_submenu.addAction(self.attackers_action)
+        self.defenders_action = QAction("Defenders Arrows", self)
+        self.defenders_action.setCheckable(True)
+        self.defenders_action.setChecked(False)
+        engine_submenu.addAction(self.defenders_action)
+
+    def ao_clicar(self, x, y):
+        game.click(x, y, self.tabuleiro)
+        self.tabuleiro.atualizar(game.tab)
+        for posicao, casa in self.tabuleiro.casas.items():
+            casa.marcar(posicao == game.selected)
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    
+    css = Path(__file__).with_name("style.qss")
+    app.setStyleSheet(css.read_text(encoding="utf-8"))
+    motion(app)
+    app.setStyleSheet(app.styleSheet())
+
+    janela = MainWindow()
+    janela.show()
+    
+    janela.raise_()
+    janela.activateWindow()
+
+    sys.exit(app.exec_())

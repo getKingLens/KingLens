@@ -1,6 +1,5 @@
 all: commit
 
 commit:
-	./twqt src/ -o src/style.qtcss --inject src/main.py
-	pip freeze > requirements.txt
+	./twqt src/ -o src/style.qss --inject src/main.py
 	cat .github/workflows/build.yml

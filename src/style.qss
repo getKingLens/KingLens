@@ -19,10 +19,38 @@ QFrame, QLabel {
     background-color: #C36C15;
 }
 
+[class~="bg-[#F6E05E]"] {
+    background-color: #F6E05E;
+}
+
 [class~="bg-[#FFC267]"] {
     background-color: #FFC267;
 }
 
+[class~="bg-neutral-800"] {
+    background-color: #262626;
+}
+
 [class~="bg-neutral-900"] {
     background-color: #171717;
+}
+
+[class~="rounded-bl-lg"] {
+    border-bottom-left-radius: 8px;
+}
+
+[class~="rounded-br-lg"] {
+    border-bottom-right-radius: 8px;
+}
+
+[class~="rounded-md"] {
+    border-radius: 6px;
+}
+
+[class~="rounded-tl-lg"] {
+    border-top-left-radius: 8px;
+}
+
+[class~="rounded-tr-lg"] {
+    border-top-right-radius: 8px;
 }

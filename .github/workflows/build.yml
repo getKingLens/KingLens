@@ -82,7 +82,7 @@ jobs:
       - name: Build Windows
         if: runner.os == 'Windows'
         run: |
-          pyinstaller --onefile --windowed --paths="src" --add-data "src/style.qtcss:." --name="${{ env.APP_NAME }}" --icon="assets/icon.ico" src/main.py
+          pyinstaller --onefile --windowed --paths="src" --add-data "src/style.qss;." --name="${{ env.APP_NAME }}" --icon="assets/icon.ico" src/main.py
 
       - name: Install Inno Setup
         if: runner.os == 'Windows'
@@ -127,7 +127,7 @@ jobs:
       - name: Build Linux
         if: runner.os == 'Linux'
         run: |
-          pyinstaller --onefile --windowed --paths="src" --add-data "src/style.qtcss:." --name="${{ env.APP_NAME }}" src/main.py
+          pyinstaller --onefile --windowed --paths="src" --add-data "src/style.qss:." --name="${{ env.APP_NAME }}" src/main.py
 
       - name: Package Linux AppImage
         if: runner.os == 'Linux'
@@ -141,7 +141,7 @@ jobs:
           Exec=${{ env.APP_NAME }}
           Icon=${{ env.APP_NAME }}
           Type=Application
-          Categories=Utility;
+          Categories=Game;
           EOF
           cat <<EOF > AppDir/AppRun
           #!/bin/sh
@@ -164,8 +164,8 @@ jobs:
           else
             mkdir -p AppIcon.iconset
             for size in 16 32 128 256 512; do
-              sips -z $size $size assets/icon.png --out AppIcon.iconset/icon_${size}x${size}.png
-              sips -z $((size * 2)) $((size * 2)) assets/icon.png --out AppIcon.iconset/icon_${size}x${size}@2x.png
+              sips -z $size $size assets/icon-mac.png --out AppIcon.iconset/icon_${size}x${size}.png
+              sips -z $((size * 2)) $((size * 2)) assets/icon-mac.png --out AppIcon.iconset/icon_${size}x${size}@2x.png
             done
             iconutil -c icns AppIcon.iconset -o assets/icon.icns
           fi
@@ -173,7 +173,7 @@ jobs:
       - name: Build macOS
         if: runner.os == 'macOS'
         run: |
-          pyinstaller --windowed --paths="src" --add-data "src/style.qtcss:." --name="${{ env.APP_NAME }}" --icon="assets/icon.icns" src/main.py
+          pyinstaller --windowed --paths="src" --add-data "src/style.qss:." --name="${{ env.APP_NAME }}" --icon="assets/icon.icns" src/main.py
 
       - name: Package macOS DMG
         if: runner.os == 'macOS'
@@ -193,7 +193,6 @@ jobs:
             "release/${{ env.APP_NAME }}-${{ matrix.name }}.dmg" \
             "dist/${{ env.APP_NAME }}.app"
 
-      # ---------- Testes de abertura ----------
       - name: Smoke Test Windows
         if: runner.os == 'Windows'
         shell: pwsh
