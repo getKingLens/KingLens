@@ -9,6 +9,11 @@ MARCADA = "bg-[#F6E05E]"
 CANTOS = {(0, 0): "rounded-tl-lg", (7, 0): "rounded-tr-lg",
           (0, 7): "rounded-bl-lg", (7, 7): "rounded-br-lg"}
 
+_SVG = b'<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">%s</svg>'
+PONTO = _SVG % b'<circle cx="50" cy="50" r="17" fill="#000" fill-opacity="0.25"/>'
+ANEL = _SVG % (b'<circle cx="50" cy="50" r="46" fill="none" stroke="#000" '
+               b'stroke-opacity="0.25" stroke-width="8"/>')
+
 
 class Square(QPushButton):
     def __init__(self, x, y):
@@ -26,6 +31,12 @@ class Square(QPushButton):
         self.imagem.hide()
         layout.addWidget(self.imagem)
 
+        # O indicador é filho direto da casa e fica por cima da peça
+        self.indicador = QSvgWidget(self)
+        self.indicador.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.indicador.setGeometry(4, 4, 56, 56)
+        self.indicador.hide()
+
     def mostrar(self, peca):
         simbolo = peca.symbol() if peca else None
         if simbolo == self.simbolo:
@@ -34,6 +45,12 @@ class Square(QPushButton):
         if peca:
             self.imagem.load(chess.svg.piece(peca).encode("utf-8"))
         self.imagem.setVisible(peca is not None)
+
+    def indicar(self, captura):
+        if captura is not None:
+            self.indicador.load(ANEL if captura else PONTO)
+            self.indicador.raise_()
+        self.indicador.setVisible(captura is not None)
 
     def marcar(self, ligada):
         cor = MARCADA if ligada else self.cor
@@ -62,3 +79,8 @@ class Board(QWidget):
     def atualizar(self, tab):
         for (x, y), casa in self.casas.items():
             casa.mostrar(tab[y][x])
+
+    def destacar(self, selecionada, destinos):
+        for posicao, casa in self.casas.items():
+            casa.marcar(posicao == selecionada)
+            casa.indicar(destinos.get(posicao))

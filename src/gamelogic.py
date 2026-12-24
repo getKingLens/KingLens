@@ -1,5 +1,6 @@
 import chess
 
+
 class GameLogic:
     def __init__(self):
         self.reset()
@@ -10,7 +11,7 @@ class GameLogic:
             for row in range(7, -1, -1)
         ]
 
-    def click(self, x, y, tab):
+    def click(self, x, y):
         square = chess.square(x, 7 - y)
         piece = self.board.piece_at(square)
 
@@ -19,12 +20,22 @@ class GameLogic:
             return
 
         if self.selected is not None:
-            self.move(square, tab)
+            self.move(square)
             self.selected = None
-        
-        tab.atualizar(self.tab)
 
-    def move(self, destino, tab):
+    def destinos(self):
+        if self.selected is None:
+            return {}
+        sx, sy = self.selected
+        origem = chess.square(sx, 7 - sy)
+        return {
+            (chess.square_file(m.to_square), 7 - chess.square_rank(m.to_square)):
+                self.board.is_capture(m)
+            for m in self.board.legal_moves
+            if m.from_square == origem
+        }
+
+    def move(self, destino):
         sx, sy = self.selected
         origem = chess.square(sx, 7 - sy)
         try:
@@ -33,7 +44,6 @@ class GameLogic:
             return False
         self.board.push(lance)
         self.tab = self._build_tab()
-        tab.atualizar(self.tab)
         return True
 
     def reset(self):

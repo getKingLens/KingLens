@@ -7,6 +7,8 @@ from PyQt5.QtWidgets import (
 from gamelogic import game
 from animations import motion
 from board import Board
+from Config import ConfigWindow
+import webbrowser
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -15,15 +17,15 @@ class MainWindow(QMainWindow):
         self.setProperty("class", "bg-neutral-900")
 
         self.criar_menu()
+        self.config_window = ConfigWindow(parent=self)
 
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
 
-        # Adicionado 'self.' para funcionar dentro de ao_clicar()
         self.tabuleiro = Board()
         self.tabuleiro.setProperty("class", "rounded-md")
         self.tabuleiro.atualizar(game.tab)
-        self.tabuleiro.casa_clicada.connect(self.ao_clicar)
+        self.tabuleiro.casa_clicada.connect(self.square_clicker_handler)
 
         side_panel = QWidget()
         side_panel.setProperty("class", "bg-neutral-800 rounded-md")
@@ -46,8 +48,29 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(side_panel)
 
     def criar_menu(self):
+        self.preferences_open = False
+
         menubar = self.menuBar()
+
+        file_menu = menubar.addMenu("File")
+
+        self.about = QAction("About KingLens")
+        self.about.triggered.connect(lambda: webbrowser.open("https://github.com/JPro561/KingLens"))
+
+        self.open_config = QAction("Open Preferences")
+        self.open_config.triggered.connect(self.open_preferences)
+        self.open_config.setMenuRole(QAction.PreferencesRole)
+        
+        file_menu.addActions([self.about, self.open_config])
+
         analysis_menu = menubar.addMenu("Analysis")
+
+        self.show_advantage_bar = QAction("Show Advantage Bar")
+        self.show_advantage_bar.setCheckable(True)
+        analysis_menu.addAction(self.show_advantage_bar)
+
+        analysis_menu.addSeparator()
+
         engine_submenu = analysis_menu.addMenu("Arrows")
 
         self.best_move_action = QAction("Best Move Arrows", self)
@@ -67,11 +90,15 @@ class MainWindow(QMainWindow):
         self.defenders_action.setChecked(False)
         engine_submenu.addAction(self.defenders_action)
 
-    def ao_clicar(self, x, y):
-        game.click(x, y, self.tabuleiro)
+    def square_clicker_handler(self, x, y):
+        game.click(x, y)
         self.tabuleiro.atualizar(game.tab)
-        for posicao, casa in self.tabuleiro.casas.items():
-            casa.marcar(posicao == game.selected)
+        self.tabuleiro.destacar(game.selected, game.destinos())
+    
+    def open_preferences(self):
+        if self.preferences_open == False:
+            self.config_window.exec_()
+            self.open_preferences = True
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

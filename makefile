@@ -1,5 +1,5 @@
 all: commit
 
 commit:
-	./twqt src/ -o src/style.qss --inject src/main.py
+	./twqt src/ -o src/style.qss
 	cat .github/workflows/build.yml

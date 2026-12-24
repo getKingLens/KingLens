@@ -35,6 +35,10 @@ QFrame, QLabel {
     background-color: #171717;
 }
 
+[class~="font-bold"] {
+    font-weight: 700;
+}
+
 [class~="rounded-bl-lg"] {
     border-bottom-left-radius: 8px;
 }
@@ -47,10 +51,18 @@ QFrame, QLabel {
     border-radius: 6px;
 }
 
+[class~="rounded-sm"] {
+    border-radius: 2px;
+}
+
 [class~="rounded-tl-lg"] {
     border-top-left-radius: 8px;
 }
 
 [class~="rounded-tr-lg"] {
     border-top-right-radius: 8px;
+}
+
+[class~="text-white"] {
+    color: #ffffff;
 }

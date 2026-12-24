@@ -122,7 +122,7 @@ class _Motion(QObject):
 
     def rules(self):
         css = self.app.styleSheet()
-        if css != self.css:  # recarrega se o .qtcss mudar
+        if css != self.css:
             self.css, self.parsed = css, []
             for token, state, body in _RULE.findall(css):
                 props = {}
