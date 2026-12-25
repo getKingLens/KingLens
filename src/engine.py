@@ -9,6 +9,7 @@ from PyQt5.QtCore import QSettings
 engine = None
 engine_lock = Lock()
 
+
 def init():
     global engine
     close()
@@ -42,18 +43,44 @@ def close():
 
 
 def calc_win_percentage(score):
-    centipawns = score.white().score(mate_score=10000)
+    white_score = score.white()
+    if white_score.is_mate():
+        mate_in = white_score.mate()
+        if mate_in > 0:
+            return 100.0
+        if mate_in < 0:
+            return 0.0
+    centipawns = max(-10000, min(10000, white_score.score(mate_score=10000)))
     return 50 + 50 * (2 / (1 + exp(-0.00368208 * centipawns)) - 1)
+
+
+def format_eval(score):
+    white_score = score.white()
+    if white_score.is_mate():
+        mate_in = white_score.mate()
+        if mate_in == 0:
+            return "#"
+        return f"M{abs(mate_in)}"
+    cp = white_score.score()
+    if cp is None:
+        return "0.0"
+    val = cp / 100.0
+    if abs(val) < 0.05:
+        return "0.0"
+    return f"{val:+.1f}"
 
 
 def analyze_live(fen, stop_flag):
     board = chess.Board(fen)
 
     if board.is_checkmate():
-        yield (0.0 if board.turn == chess.WHITE else 100.0, None, 0)
+        if board.turn == chess.WHITE:
+            yield (0.0, None, 0, "0-1")
+        else:
+            yield (100.0, None, 0, "1-0")
         return
     if board.is_game_over() or not engine:
-        yield (50.0, None, 0)
+        yield (50.0, None, 0, "0.0")
         return
 
     with engine_lock:
@@ -75,9 +102,10 @@ def analyze_live(fen, stop_flag):
                     and not info.get("lowerbound")
                 ):
                     win_pct = calc_win_percentage(info["score"])
+                    eval_text = format_eval(info["score"])
                     move = info["pv"][0]
                     depth = info.get("depth", 0)
-                    yield (win_pct, move, depth)
+                    yield (win_pct, move, depth, eval_text)
 
 
 def best_move(fen, depth=15):

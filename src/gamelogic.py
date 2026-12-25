@@ -1,54 +1,40 @@
 import chess
 
 class GameLogic:
-    def __init__(self):
-        self.reset()
+    def __init__(self, fen: str = chess.STARTING_FEN):
+        self.board = chess.Board(fen)
+        self.redo_stack: list[chess.Move] = []
 
-    def _build_tab(self):
-        return [
-            [self.board.piece_at(chess.square(col, row)) for col in range(8)]
-            for row in range(7, -1, -1)
-        ]
+    def make_move(self, move: chess.Move):
+        if move in self.board.legal_moves:
+            self.board.push(move)
+            self.redo_stack.clear()
+            return True
+        return False
 
-    def click(self, x, y):
-        square = chess.square(x, 7 - y)
-        piece = self.board.piece_at(square)
-
-        if piece and piece.color == self.board.turn:
-            self.selected = None if self.selected == (x, y) else (x, y)
-            return
-
-        if self.selected is not None:
-            self.move(square)
-            self.selected = None
-
-    def destinos(self):
-        if self.selected is None:
-            return {}
-        sx, sy = self.selected
-        origem = chess.square(sx, 7 - sy)
-        return {
-            (chess.square_file(m.to_square), 7 - chess.square_rank(m.to_square)):
-                self.board.is_capture(m)
-            for m in self.board.legal_moves
-            if m.from_square == origem
-        }
-
-    def move(self, destino):
-        sx, sy = self.selected
-        origem = chess.square(sx, 7 - sy)
-        try:
-            lance = self.board.find_move(origem, destino)
-        except ValueError:
+    def undo_move(self):
+        if not self.board.move_stack:
             return False
-        self.board.push(lance)
-        self.tab = self._build_tab()
+        move = self.board.pop()
+        self.redo_stack.append(move)
         return True
 
-    def reset(self):
-        self.board = chess.Board()
-        self.tab = self._build_tab()
-        self.selected = None
+    def redo_move(self):
+        if not self.redo_stack:
+            return False
+        move = self.redo_stack.pop()
+        self.board.push(move)
+        return True
 
+    def go_to_start(self):
+        while self.board.move_stack:
+            self.redo_stack.append(self.board.pop())
 
-game = GameLogic()
+    def go_to_end(self):
+        while self.redo_stack:
+            self.board.push(self.redo_stack.pop())
+
+    def load_pgn_game(self, game: chess.pgn.Game):
+        self.board = game.board()
+        self.redo_stack = list(reversed(list(game.mainline_moves())))
+

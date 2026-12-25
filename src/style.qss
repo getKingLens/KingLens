@@ -77,16 +77,16 @@ QFrame, QLabel {
     max-height: 18px;
 }
 
-[class~="rounded-[5px]"] {
-    border-radius: 5px;
-}
-
 [class~="rounded-bl-lg"] {
     border-bottom-left-radius: 8px;
 }
 
 [class~="rounded-br-lg"] {
     border-bottom-right-radius: 8px;
+}
+
+[class~="rounded-lg"] {
+    border-radius: 8px;
 }
 
 [class~="rounded-md"] {
@@ -117,4 +117,8 @@ QFrame, QLabel {
 [class~="py-2"] {
     padding-top: 8px;
     padding-bottom: 8px;
+}
+
+[class~="rounded-full"][class~="h-[18px]"] {
+    border-radius: 10px;
 }

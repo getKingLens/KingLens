@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout, QStackedLayout, QPushButton, QAction,
     QLabel, QMessageBox
 )
+from PyQt5.QtGui import QIcon
 from helper_widgets import AdvantageBar
 from animations import motion
 from arrows import ArrowLayer
@@ -16,13 +17,14 @@ from board import Board
 from Config import ConfigWindow
 from engine import init, analyze_live, close
 from gamelogic import game
+from math import exp
+from move_labels import ClassificationLabel
 
 AZUL, AMARELO, VERMELHO, VERDE = "#b03b82f6", "#90eab308", "#a0ef4444", "#a022c55e"
 LARANJA = "#c0f97316"
 
-
 class LiveAnalysisThread(QThread):
-    updated = pyqtSignal(int, float, object, int)
+    updated = pyqtSignal(int, float, object, int, str)
 
     def __init__(self, search_id, fen, parent=None):
         super().__init__(parent)
@@ -32,10 +34,10 @@ class LiveAnalysisThread(QThread):
 
     def run(self):
         try:
-            for win_pct, move, depth in analyze_live(self.fen, self.stop_flag):
+            for win_pct, move, depth, eval_text in analyze_live(self.fen, self.stop_flag):
                 if self.stop_flag.is_set():
                     break
-                self.updated.emit(self.search_id, win_pct, move, depth)
+                self.updated.emit(self.search_id, win_pct, move, depth, eval_text)
         except Exception as error:
             print(f"ERROR in engine: {error}")
 
@@ -60,6 +62,10 @@ class MainWindow(QMainWindow):
         self.current_win_pct = 50.0
         self.current_best_move = None
         self.current_depth = 0
+
+        self.played_best = False
+        self.prev_win_pct = None
+        self.prev_turn = None
 
         self.criar_menu()
         self.config_window = ConfigWindow(parent=self)
@@ -93,7 +99,7 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(board_wrapper, 0, Qt.AlignCenter)
 
         side_panel = QWidget()
-        side_panel.setProperty("class", "bg-neutral-800 rounded-md")
+        side_panel.setProperty("class", "bg-neutral-800 rounded-lg")
 
         side_panel_layout = QVBoxLayout(side_panel)
         self.side_panel_content = QStackedLayout()
@@ -105,16 +111,31 @@ class MainWindow(QMainWindow):
         self.engine_label.setProperty("class", "text-white font-normal")
         self.best_move_label = QLabel("Best move:")
         self.best_move_label.setProperty("class", "text-white font-normal")
+        self.last_move_label = QLabel("Last move:")
+        self.last_move_label.setProperty("class", "text-white font-normal")
+        self.move_accuracy_label = QLabel("Move accuracy:")
+        self.move_accuracy_label.setProperty("class", "text-white font-normal")
         self.win_label = QLabel("Win%:")
         self.win_label.setProperty("class", "text-white font-normal")
         self.depth_label = QLabel("Engine depth:")
         self.depth_label.setProperty("class", "text-white font-normal")
+        self.classification = ClassificationLabel()
+        analyze_layout.addWidget(self.classification)
         analyze_layout.addWidget(self.engine_label)
         analyze_layout.addWidget(self.best_move_label)
+        analyze_layout.addWidget(self.last_move_label)
+        analyze_layout.addWidget(self.move_accuracy_label)
         analyze_layout.addWidget(self.win_label)
         analyze_layout.addWidget(self.depth_label)
-
         analyze_layout.addStretch()
+        self.undo_button = QPushButton()
+        self.undo_button.setIcon(QIcon("assets/icons/undo.svg"))
+        self.undo_button.setProperty("class", "bg-transparent border-0 p-0")
+        self.redo_button = QPushButton()
+        self.redo_button.setIcon(QIcon("assets/icons/redo.svg"))
+        self.redo_button.setProperty("class", "bg-transparent border-0 p-0")
+        analyze_layout.addWidget(self.undo_button)
+        analyze_layout.addWidget(self.redo_button)
 
         self.side_panel_content.addWidget(analyze_page)
 
@@ -162,6 +183,12 @@ class MainWindow(QMainWindow):
 
         file_menu.addActions([self.about, self.open_config])
 
+        file_menu = menubar.addMenu("File")
+
+        self.new_game_action = file_menu.addAction("New Game")
+        self.new_game_action = file_menu.addAction("New Game versus Engine (you as white)")
+        self.new_game_action = file_menu.addAction("New Game versus Engine (you as black)")
+
         analysis_menu = menubar.addMenu("Analysis")
 
         self.show_advantage_bar = QAction("Show Advantage Bar", self)
@@ -203,27 +230,48 @@ class MainWindow(QMainWindow):
         self.analyzer = thread
         thread.start()
 
-    def on_engine_update(self, search_id, win_pct, move, depth):
+    def on_engine_update(self, search_id, win_pct, move, depth, eval_text):
         if search_id != self.search_id:
             return
         
-        self.engine_label.setText(f"Selected engine: {self.settings.value("last_engine", "", type=str)}")
-        self.win_label.setText(f"Win%: {win_pct:.3f}%")
+        self.engine_label.setText(f"Selected engine: {self.settings.value('last_engine', '', type=str)}")
+        win_text = "white with advantage" if win_pct > 50 else "black with advantage"
+        if win_pct < 1.0:
+            win_text = "black almost winning"
+        elif win_pct > 99.0:
+            win_text = "white almost winning"
+        if win_pct == 0.0:
+            win_text = "black wins"
+        elif win_pct == 100.0:
+            win_text = "white wins"
+        
+        self.win_label.setText(f"Win%: {win_pct:.3f}% ({win_text})")
         self.depth_label.setText(f"Engine depth: {depth}")
         self.current_win_pct = win_pct
         self.current_depth = depth
-        self.advantage_bar.set_value(win_pct)
+        self.advantage_bar.set_value(win_pct, eval_text)
+
+        if self.prev_win_pct is not None:
+            acc = self.calc_accuracy_from_win(self.prev_win_pct, win_pct, self.prev_turn)
+            self.move_accuracy_label.setText(f"Move accuracy: {acc:.1f}%")
+            self.classification.show_result(acc, self.played_best)
 
         if move != self.current_best_move:
             self.current_best_move = move
             if move and move in game.board.legal_moves:
                 self.best_move_label.setText(f"Best move: {game.board.san(move)} (d{depth})")
+            elif win_pct == 100.0 or win_pct == 0.0:
+                self.best_move_label.setText("Best move: none (checkmate)")
             else:
                 self.best_move_label.setText("Best move:")
             self.update_arrows()
 
     def square_clicker_handler(self, x, y):
         fen_antes = game.board.fen()
+        turno_antes = game.board.turn
+        win_antes = self.current_win_pct
+        best_antes = self.current_best_move
+
         self.user_arrows.clear()
         self.inspected = None
         game.click(x, y)
@@ -231,7 +279,18 @@ class MainWindow(QMainWindow):
         self.tabuleiro.destacar(game.selected, game.destinos())
 
         if game.board.fen() != fen_antes:
+            lance = game.board.peek()
+            anterior = game.board.copy()
+            anterior.pop()
+            self.last_move_label.setText(f"Last move: {anterior.san(lance)}")
+
+            self.prev_win_pct = win_antes
+            self.prev_turn = turno_antes
+            self.played_best = lance == best_antes
+            self.move_accuracy_label.setText("Move accuracy:")
+            self.classification.clear()
             self.start_analysis()
+
         self.update_arrows()
 
     def right_drag_handler(self, origem, destino):
@@ -265,7 +324,7 @@ class MainWindow(QMainWindow):
             x, y = game.selected
             square = chess.square(x, 7 - y)
 
-        if square is not None:
+        if square is not None and board.piece_at(square) is not None:
             color = board.color_at(square)
             inspecting = self.inspected is not None
             if inspecting or self.attackers_action.isChecked():
@@ -308,6 +367,15 @@ class MainWindow(QMainWindow):
     def show_advantage_bar_func(self, checked):
         self.settings.setValue("menubar_advantage_bar_action", checked)
         self.advantage_bar.setVisible(checked)
+    
+    def calc_accuracy_from_win(self, win_before, win_after, turn_before: chess.Color):
+        loss = win_before - win_after
+        if turn_before == chess.BLACK:
+            loss = -loss
+
+        accuracy = 103.1668 * exp(-0.04354 * max(0.0, loss)) - 3.1669
+        return max(0.0, min(100.0, accuracy))
+
 
     def closeEvent(self, event):
         if self.analyzer:

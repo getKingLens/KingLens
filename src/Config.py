@@ -9,6 +9,7 @@ from pathlib import Path
 import json
 import os
 import chess.engine
+from move_labels import LabelsDialog
 
 class ConfigWindow(QDialog):
     def __init__(self, parent=None):
@@ -54,7 +55,11 @@ class ConfigWindow(QDialog):
         ok_button = QPushButton("Ok")
         ok_button.clicked.connect(self.save)
 
+        labels_button = QPushButton("Manage Classifications")
+        labels_button.clicked.connect(lambda _: LabelsDialog(self).exec_())
+
         main.addWidget(preferences_text)
+        main.addWidget(labels_button)
         main.addLayout(self.choose_engine_cont)
         main.addStretch()
         main.addWidget(ok_button)
