@@ -73,14 +73,6 @@ class Board(QWidget):
         grade.setSpacing(0)
         grade.setContentsMargins(0, 0, 0, 0)
 
-
-    def __init__(self):
-        super().__init__()
-        self._origem = None
-        grade = QGridLayout(self)
-        grade.setSpacing(0)
-        grade.setContentsMargins(0, 0, 0, 0)
-
         self.casas = {}
         for y in range(8):
             for x in range(8):

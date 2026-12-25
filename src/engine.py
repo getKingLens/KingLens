@@ -1,6 +1,6 @@
 from json import loads as json_loads
 from math import exp
-from threading import Lock
+from threading import Lock, Thread
 
 import chess
 import chess.engine
@@ -61,6 +61,8 @@ def analyze_live(fen, stop_flag):
             return
 
         with engine.analysis(board, limit=None) as analysis:
+            Thread(target=lambda: (stop_flag.wait(), analysis.stop()), daemon=True).start()
+
             for info in analysis:
                 if stop_flag.is_set():
                     break

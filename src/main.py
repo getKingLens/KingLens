@@ -154,7 +154,7 @@ class MainWindow(QMainWindow):
         file_menu = menubar.addMenu("File")
 
         self.about = QAction("About KingLens", self)
-        self.about.triggered.connect(lambda: webbrowser.open("https://github.com"))
+        self.about.triggered.connect(lambda: webbrowser.open("https://github.com/getKingLens/KingLens"))
 
         self.open_config = QAction("Preferences", self)
         self.open_config.triggered.connect(self.open_preferences)
