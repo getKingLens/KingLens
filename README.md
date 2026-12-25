@@ -4,8 +4,6 @@
   <p>A simple app to analyze and play chess.</p>
 </div>
 
----
-
 ## What is KingLens?
 
 KingLens was made to improve your chess skills by showing your weak points so you can focus on them. Some of the features are:
