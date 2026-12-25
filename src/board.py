@@ -31,7 +31,6 @@ class Square(QPushButton):
         self.imagem.hide()
         layout.addWidget(self.imagem)
 
-        # O indicador é filho direto da casa e fica por cima da peça
         self.indicador = QSvgWidget(self)
         self.indicador.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.indicador.setGeometry(4, 4, 56, 56)
@@ -53,17 +52,21 @@ class Square(QPushButton):
         self.indicador.setVisible(captura is not None)
 
     def marcar(self, ligada):
-        cor = MARCADA if ligada else self.cor
-        self.setProperty("class", f"{cor} {self.canto}")
+        classes = f"{MARCADA if ligada else self.cor} {self.canto}"
+        if classes == self.property("class"):
+            return
+        self.setProperty("class", classes)
         self.style().unpolish(self)
         self.style().polish(self)
 
 
 class Board(QWidget):
     casa_clicada = pyqtSignal(int, int)
+    arraste_direito = pyqtSignal(tuple, tuple)
 
     def __init__(self):
         super().__init__()
+        self._origem = None
         grade = QGridLayout(self)
         grade.setSpacing(0)
         grade.setContentsMargins(0, 0, 0, 0)
@@ -75,6 +78,22 @@ class Board(QWidget):
                 casa.clicked.connect(lambda _, x=x, y=y: self.casa_clicada.emit(x, y))
                 grade.addWidget(casa, y, x)
                 self.casas[x, y] = casa
+
+    def _posicao(self, ponto):
+        return next((p for p, casa in self.casas.items()
+                     if casa.geometry().contains(ponto)), None)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.RightButton:
+            self._origem = self._posicao(event.pos())
+
+    def mouseReleaseEvent(self, event):
+        if event.button() != Qt.RightButton or self._origem is None:
+            return
+        origem, self._origem = self._origem, None
+        destino = self._posicao(event.pos())
+        if destino is not None:
+            self.arraste_direito.emit(origem, destino)
 
     def atualizar(self, tab):
         for (x, y), casa in self.casas.items():

@@ -10,7 +10,6 @@ import json
 import os
 import chess.engine
 
-
 class ConfigWindow(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent=parent)
@@ -19,8 +18,6 @@ class ConfigWindow(QDialog):
         self.resize(400, 200)
         
         self.settings = QSettings("JProMi", "KingLens")
-        self.settings.clear()
-        self.settings.sync()
 
         raw_engines = self.settings.value("engines", "[]", type=str)
         self.engines = json.loads(raw_engines)

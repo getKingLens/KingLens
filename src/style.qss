@@ -27,6 +27,10 @@ QFrame, QLabel {
     background-color: #FFC267;
 }
 
+[class~="bg-neutral-700"] {
+    background-color: #404040;
+}
+
 [class~="bg-neutral-800"] {
     background-color: #262626;
 }
@@ -65,4 +69,9 @@ QFrame, QLabel {
 
 [class~="text-white"] {
     color: #ffffff;
+}
+
+[class~="py-2"] {
+    padding-top: 8px;
+    padding-bottom: 8px;
 }
