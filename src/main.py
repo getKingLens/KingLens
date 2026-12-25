@@ -1,46 +1,65 @@
 import sys
 import webbrowser
 from pathlib import Path
-
+from threading import Event
 import chess
-from PyQt5.QtCore import QThread
+from PyQt5.QtCore import QThread, QSettings, pyqtSignal, Qt
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QHBoxLayout, QWidget,
     QVBoxLayout, QStackedLayout, QPushButton, QAction,
-    QLabel
+    QLabel, QMessageBox
 )
-
+from helper_widgets import AdvantageBar
 from animations import motion
 from arrows import ArrowLayer
 from board import Board
 from Config import ConfigWindow
-from engine import init, best_move, close
+from engine import init, analyze_live, close
 from gamelogic import game
 
 AZUL, AMARELO, VERMELHO, VERDE = "#b03b82f6", "#90eab308", "#a0ef4444", "#a022c55e"
 LARANJA = "#c0f97316"
 
 
-class BestMoveThread(QThread):
-    """Calcula o melhor lance sem travar a janela."""
-    fen = None
-    move = None
+class LiveAnalysisThread(QThread):
+    updated = pyqtSignal(int, float, object, int)
+
+    def __init__(self, search_id, fen, parent=None):
+        super().__init__(parent)
+        self.search_id = search_id
+        self.fen = fen
+        self.stop_flag = Event()
 
     def run(self):
         try:
-            self.move = best_move(self.fen)
+            for win_pct, move, depth in analyze_live(self.fen, self.stop_flag):
+                if self.stop_flag.is_set():
+                    break
+                self.updated.emit(self.search_id, win_pct, move, depth)
         except Exception as error:
             print(f"ERROR in engine: {error}")
-            self.move = None
+
+    def stop_async(self):
+        self.stop_flag.set()
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("KingLens")
+        self.resize(1200, 700)
         self.setProperty("class", "bg-neutral-900")
+        self.settings = QSettings("JProMi", "KingLens")
         self.user_arrows = []
         self.inspected = None
+
+        self.search_id = 0
+        self.analyzer = None
+        self._old_threads = []
+
+        self.current_win_pct = 50.0
+        self.current_best_move = None
+        self.current_depth = 0
 
         self.criar_menu()
         self.config_window = ConfigWindow(parent=self)
@@ -54,25 +73,57 @@ class MainWindow(QMainWindow):
         self.tabuleiro.arraste_direito.connect(self.right_drag_handler)
         self.arrows = ArrowLayer(self.tabuleiro)
 
-        self.finder = BestMoveThread(self)
-        self.finder.finished.connect(self.update_arrows)
-        QApplication.instance().aboutToQuit.connect(self.finder.wait)
+        left_panel = QWidget()
+        left_layout = QVBoxLayout(left_panel)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+
+        board_wrapper = QWidget()
+        board_wrapper.setFixedWidth(512)
+
+        self.advantage_bar = AdvantageBar()
+        self.advantage_bar.setFixedWidth(512)
+        self.advantage_bar.setVisible(self.show_advantage_bar.isChecked())
+
+        self.tabuleiro_cont = QVBoxLayout(board_wrapper)
+        self.tabuleiro_cont.setContentsMargins(0, 0, 0, 0)
+        self.tabuleiro_cont.setSpacing(12)
+        self.tabuleiro_cont.addWidget(self.tabuleiro)
+        self.tabuleiro_cont.addWidget(self.advantage_bar)
+
+        left_layout.addWidget(board_wrapper, 0, Qt.AlignCenter)
 
         side_panel = QWidget()
         side_panel.setProperty("class", "bg-neutral-800 rounded-md")
 
         side_panel_layout = QVBoxLayout(side_panel)
         self.side_panel_content = QStackedLayout()
+
+        analyze_page = QWidget()
+        analyze_layout = QVBoxLayout(analyze_page)
+
+        self.engine_label = QLabel("Selected engine:")
+        self.engine_label.setProperty("class", "text-white font-normal")
+        self.best_move_label = QLabel("Best move:")
+        self.best_move_label.setProperty("class", "text-white font-normal")
+        self.win_label = QLabel("Win%:")
+        self.win_label.setProperty("class", "text-white font-normal")
+        self.depth_label = QLabel("Engine depth:")
+        self.depth_label.setProperty("class", "text-white font-normal")
+        analyze_layout.addWidget(self.engine_label)
+        analyze_layout.addWidget(self.best_move_label)
+        analyze_layout.addWidget(self.win_label)
+        analyze_layout.addWidget(self.depth_label)
+
+        analyze_layout.addStretch()
+
+        self.side_panel_content.addWidget(analyze_page)
+
         side_panel_tabs = QHBoxLayout()
 
-        self.warning = QLabel("Add an engine in Preferences -> Create Engine")
-        self.warning.setProperty("class", "text-white")
-        self.warning.setWordWrap(True)
-        self.warning.setVisible(not init())
-        side_panel_layout.addWidget(self.warning)
+        engine_ok = init()
 
         button = QPushButton("Analyze")
-        button.setProperty("class", "bg-neutral-700 text-white rounded-md py-2")
+        button.setProperty("class", "bg-neutral-700 text-white rounded-md py-2 px-10")
         button.clicked.connect(lambda: self.side_panel_content.setCurrentIndex(0))
         side_panel_tabs.addWidget(button)
 
@@ -80,10 +131,21 @@ class MainWindow(QMainWindow):
         side_panel_layout.addLayout(self.side_panel_content)
 
         main_layout = QHBoxLayout(central_widget)
-        main_layout.setSpacing(64)
+        main_layout.setSpacing(40)
         main_layout.setContentsMargins(40, 40, 40, 40)
-        main_layout.addWidget(self.tabuleiro)
-        main_layout.addWidget(side_panel)
+        main_layout.addWidget(left_panel, 1)
+        main_layout.addWidget(side_panel, 1)
+
+        if engine_ok:
+            self.start_analysis()
+
+        if not engine_ok:
+            msg = QMessageBox(self)
+            msg.setIcon(QMessageBox.Warning)
+            msg.setWindowTitle("KingLens")
+            msg.setText("No engine detected")
+            msg.setInformativeText("Add an engine in Preferences -> Create Engine.")
+            msg.exec_()
 
         self.update_arrows()
 
@@ -92,9 +154,9 @@ class MainWindow(QMainWindow):
         file_menu = menubar.addMenu("File")
 
         self.about = QAction("About KingLens", self)
-        self.about.triggered.connect(lambda: webbrowser.open("https://github.com/JPro561/KingLens"))
+        self.about.triggered.connect(lambda: webbrowser.open("https://github.com"))
 
-        self.open_config = QAction("Open Preferences", self)
+        self.open_config = QAction("Preferences", self)
         self.open_config.triggered.connect(self.open_preferences)
         self.open_config.setMenuRole(QAction.PreferencesRole)
 
@@ -104,30 +166,72 @@ class MainWindow(QMainWindow):
 
         self.show_advantage_bar = QAction("Show Advantage Bar", self)
         self.show_advantage_bar.setCheckable(True)
+        self.show_advantage_bar.setChecked(self.settings.value("menubar_advantage_bar_action", True, type=bool))
+        self.show_advantage_bar.toggled.connect(self.show_advantage_bar_func)
         analysis_menu.addAction(self.show_advantage_bar)
         analysis_menu.addSeparator()
 
         arrows_menu = analysis_menu.addMenu("Arrows")
 
-        def opcao(texto, marcada):
+        def opcao(texto, chave, padrao):
             action = QAction(texto, self)
             action.setCheckable(True)
-            action.setChecked(marcada)
-            action.toggled.connect(lambda _: self.update_arrows())
+            action.setChecked(self.settings.value(chave, padrao, type=bool))
+            action.toggled.connect(lambda checked: self.on_arrow_option_toggled(chave, checked))
             arrows_menu.addAction(action)
             return action
 
-        self.best_move_action = opcao("Best Move Arrows", True)
-        self.prev_move_action = opcao("Previous Move Arrows", False)
-        self.attackers_action = opcao("Attackers Arrows", True)
-        self.defenders_action = opcao("Defenders Arrows", False)
+        self.best_move_action = opcao("Best Move Arrows", "menubar_arrow_best_move_action", True)
+        self.prev_move_action = opcao("Previous Move Arrows", "menubar_arrow_previous_move_action", False)
+        self.attackers_action = opcao("Attackers Arrows", "menubar_arrow_attackers_action", True)
+        self.defenders_action = opcao("Defenders Arrows", "menubar_arrow_defenders_action", False)
+
+    def start_analysis(self):
+        self.search_id += 1
+        if self.analyzer:
+            old = self.analyzer
+            old.stop_async()
+            self._old_threads.append(old)
+            old.finished.connect(lambda t=old: self._old_threads.remove(t) if t in self._old_threads else None)
+
+        self.current_best_move = None
+        self.current_depth = 0
+        self.best_move_label.setText("Best move:")
+
+        thread = LiveAnalysisThread(self.search_id, game.board.fen(), self)
+        thread.updated.connect(self.on_engine_update)
+        self.analyzer = thread
+        thread.start()
+
+    def on_engine_update(self, search_id, win_pct, move, depth):
+        if search_id != self.search_id:
+            return
+        
+        self.engine_label.setText(f"Selected engine: {self.settings.value("last_engine", "", type=str)}")
+        self.win_label.setText(f"Win%: {win_pct:.3f}%")
+        self.depth_label.setText(f"Engine depth: {depth}")
+        self.current_win_pct = win_pct
+        self.current_depth = depth
+        self.advantage_bar.set_value(win_pct)
+
+        if move != self.current_best_move:
+            self.current_best_move = move
+            if move and move in game.board.legal_moves:
+                self.best_move_label.setText(f"Best move: {game.board.san(move)} (d{depth})")
+            else:
+                self.best_move_label.setText("Best move:")
+            self.update_arrows()
 
     def square_clicker_handler(self, x, y):
+        fen_antes = game.board.fen()
         self.user_arrows.clear()
         self.inspected = None
         game.click(x, y)
         self.tabuleiro.atualizar(game.tab)
         self.tabuleiro.destacar(game.selected, game.destinos())
+
+        if game.board.fen() != fen_antes:
+            self.start_analysis()
         self.update_arrows()
 
     def right_drag_handler(self, origem, destino):
@@ -169,26 +273,51 @@ class MainWindow(QMainWindow):
             if inspecting or self.defenders_action.isChecked():
                 setas += [(d, square, AZUL) for d in board.attackers(color, square)]
 
-        if self.best_move_action.isChecked():
-            fen = board.fen()
-            if self.finder.fen == fen and not self.finder.isRunning():
-                if self.finder.move:
-                    move = self.finder.move
-                    setas.append((move.from_square, move.to_square, VERDE))
-            elif not self.finder.isRunning():
-                self.finder.fen = fen
-                self.finder.start()
+        if self.best_move_action.isChecked() and self.current_best_move:
+            move = self.current_best_move
+            setas.append((move.from_square, move.to_square, VERDE))
 
         setas += [(a, b, LARANJA) for a, b in self.user_arrows]
         self.arrows.mostrar(setas)
 
     def open_preferences(self):
         if self.config_window.exec_():
-            self.finder.wait()
-            self.warning.setVisible(not init())
-            self.finder.fen = None
+            if self.analyzer:
+                self.analyzer.stop_async()
+                self.analyzer.wait()
+            for t in list(self._old_threads):
+                t.stop_async()
+                t.wait()
+
+            engine_ok = init()
+            if not engine_ok:
+                msg = QMessageBox(self)
+                msg.setIcon(QMessageBox.Warning)
+                msg.setWindowTitle("KingLens")
+                msg.setText("No engine detected")
+                msg.setInformativeText("Add an engine in Preferences -> Create Engine.")
+                msg.exec_()
+            else:
+                self.start_analysis()
             self.update_arrows()
 
+    def on_arrow_option_toggled(self, chave, checked):
+        self.settings.setValue(chave, checked)
+        self.update_arrows()
+
+    def show_advantage_bar_func(self, checked):
+        self.settings.setValue("menubar_advantage_bar_action", checked)
+        self.advantage_bar.setVisible(checked)
+
+    def closeEvent(self, event):
+        if self.analyzer:
+            self.analyzer.stop_async()
+            self.analyzer.wait()
+        for t in list(self._old_threads):
+            t.stop_async()
+            t.wait()
+        close()
+        super().closeEvent(event)
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
@@ -200,8 +329,6 @@ if __name__ == "__main__":
 
     janela = MainWindow()
     janela.show()
-
-    app.aboutToQuit.connect(close)
 
     janela.raise_()
     janela.activateWindow()

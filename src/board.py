@@ -1,7 +1,7 @@
 import chess.svg
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtSvg import QSvgWidget
-from PyQt5.QtWidgets import QGridLayout, QHBoxLayout, QPushButton, QWidget
+from PyQt5.QtWidgets import QGridLayout, QHBoxLayout, QPushButton, QWidget, QSizePolicy
 
 CLARA = "bg-[#FFC267]"
 ESCURA = "bg-[#C36C15]"
@@ -63,6 +63,16 @@ class Square(QPushButton):
 class Board(QWidget):
     casa_clicada = pyqtSignal(int, int)
     arraste_direito = pyqtSignal(tuple, tuple)
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(512, 512)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self._origem = None
+        grade = QGridLayout(self)
+        grade.setSpacing(0)
+        grade.setContentsMargins(0, 0, 0, 0)
+
 
     def __init__(self):
         super().__init__()

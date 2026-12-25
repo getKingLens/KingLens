@@ -1,6 +1,5 @@
 import chess
 
-
 class GameLogic:
     def __init__(self):
         self.reset()

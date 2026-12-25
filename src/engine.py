@@ -1,11 +1,13 @@
 from json import loads as json_loads
 from math import exp
+from threading import Lock
 
 import chess
 import chess.engine
 from PyQt5.QtCore import QSettings
 
 engine = None
+engine_lock = Lock()
 
 def init():
     global engine
@@ -15,12 +17,13 @@ def init():
     name = settings.value("last_engine", "", type=str)
     engines = json_loads(settings.value("engines", "[]", type=str))
     path = next((e["path"] for e in engines if e["name"] == name), None)
-    
+
     if not path:
         return False
 
     try:
-        engine = chess.engine.SimpleEngine.popen_uci(path)
+        with engine_lock:
+            engine = chess.engine.SimpleEngine.popen_uci(path)
     except Exception as error:
         print(f"ERROR opening engine: {error}")
         return False
@@ -29,22 +32,63 @@ def init():
 
 def close():
     global engine
-    if engine:
-        try:
-            engine.quit()
-        except Exception:
-            pass
-        engine = None
+    with engine_lock:
+        if engine:
+            try:
+                engine.quit()
+            except Exception:
+                pass
+            engine = None
+
+
+def calc_win_percentage(score):
+    centipawns = score.white().score(mate_score=10000)
+    return 50 + 50 * (2 / (1 + exp(-0.00368208 * centipawns)) - 1)
+
+
+def analyze_live(fen, stop_flag):
+    board = chess.Board(fen)
+
+    if board.is_checkmate():
+        yield (0.0 if board.turn == chess.WHITE else 100.0, None, 0)
+        return
+    if board.is_game_over() or not engine:
+        yield (50.0, None, 0)
+        return
+
+    with engine_lock:
+        if not engine or stop_flag.is_set():
+            return
+
+        with engine.analysis(board, limit=None) as analysis:
+            for info in analysis:
+                if stop_flag.is_set():
+                    break
+
+                if (
+                    "score" in info
+                    and "pv" in info
+                    and info["pv"]
+                    and not info.get("upperbound")
+                    and not info.get("lowerbound")
+                ):
+                    win_pct = calc_win_percentage(info["score"])
+                    move = info["pv"][0]
+                    depth = info.get("depth", 0)
+                    yield (win_pct, move, depth)
 
 
 def best_move(fen, depth=15):
     board = chess.Board(fen)
     if not engine or board.is_game_over():
         return None
-    return engine.play(board, chess.engine.Limit(depth=depth)).move
+    with engine_lock:
+        if not engine:
+            return None
+        return engine.play(board, chess.engine.Limit(depth=depth)).move
 
 
-def advantage(fen, depth=15):
+def advantage_depth(fen, depth=15):
     board = chess.Board(fen)
     if board.is_checkmate():
         return 0.0 if board.turn == chess.WHITE else 100.0
@@ -53,14 +97,16 @@ def advantage(fen, depth=15):
     if not engine:
         return None
 
-    info = engine.analyse(board, chess.engine.Limit(depth=depth))
-    centipawns = info["score"].white().score(mate_score=10000)
-    return 50 + 50 * (2 / (1 + exp(-0.00368208 * centipawns)) - 1)
+    with engine_lock:
+        if not engine:
+            return None
+        info = engine.analyse(board, chess.engine.Limit(depth=depth))
+    return calc_win_percentage(info["score"])
 
 
-def move_accuracy(fen_before, fen_after, depth=15):
-    before = advantage(fen_before, depth)
-    after = advantage(fen_after, depth)
+def move_accuracy_depth(fen_before, fen_after, depth=15):
+    before = advantage_depth(fen_before, depth)
+    after = advantage_depth(fen_after, depth)
     if before is None or after is None:
         return None
 
