@@ -40,12 +40,13 @@ class ConfigWindow(QDialog):
 
         self.choose_engine_cont = QHBoxLayout()
         self.choose_engine = QComboBox()
-        self.choose_engine.setProperty("class", "text-white bg-neutral-800 rounded-sm")
+        self.choose_engine.setProperty("class", "text-white bg-neutral-800")
         self.choose_engine.addItems([engine["name"] for engine in self.engines])
         if self.last_engine:
             self.choose_engine.setCurrentText(self.last_engine)
 
         create_engine = QPushButton("Create Engine")
+        create_engine.setProperty("class", "text-white")
         create_engine.clicked.connect(lambda: self.stack.setCurrentIndex(1))
 
         self.choose_engine_cont.addWidget(self.choose_engine)

@@ -23,8 +23,9 @@ def load_labels():
     raw = QSettings("JProMi", "KingLens").value(KEY, "", type=str)
     try:
         labels = json.loads(raw)
+        # completa campos que faltarem
         return [{**DEFAULT_LABELS[-1], **item} for item in labels]
-    except (ValueError, TypeError):
+    except (ValueError, TypeError):  # nunca salvo, ou JSON estragado
         return [dict(item) for item in DEFAULT_LABELS]
 
 
@@ -45,6 +46,7 @@ def classify(accuracy, is_best, labels):
 
 
 class ClassificationLabel(QLabel):
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setTextFormat(Qt.PlainText)
@@ -91,6 +93,7 @@ class LabelsDialog(QDialog):
         self.minimum = QDoubleSpinBox()
         self.minimum.setRange(0, 100)
         self.minimum.setSuffix(" %")
+        self.best_only = QCheckBox("Only the engine's best move")
         self.color = self._button("", self.pick_color)
 
         form = QFormLayout()
