@@ -23,5 +23,5 @@ KingLens was made to improve your chess skills by showing your weak points so yo
 
 ## License
 This work is licensed under GPL-3.0.
-See [license.md file](LICENSE) for more details.
+See [LICENSE file](LICENSE) for more details.
 
