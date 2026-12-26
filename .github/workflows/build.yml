@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   APP_NAME: "KingLens"
@@ -19,18 +19,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          #- name: windows-intel
-          #  os: windows-latest
+          - name: windows-intel
+            os: windows-latest
           - name: macos-arm64
             os: macos-latest
           - name: macos-intel
             os: macos-15-intel
-          #- name: linux-intel
-          #  os: ubuntu-latest
-          #  arch: x86_64
-          #- name: linux-arm64
-          #  os: ubuntu-24.04-arm
-          #  arch: aarch64
+          - name: linux-intel
+            os: ubuntu-latest
+            arch: x86_64
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            arch: aarch64
 
     runs-on: ${{ matrix.os }}
 
@@ -49,14 +49,14 @@ jobs:
         with:
           python-version: '3.13'
 
-      #- name: Install Linux dependencies
-      #  if: runner.os == 'Linux'
-      #  run: |
-      #    sudo apt-get update
-      #    sudo apt-get install -y libegl1 libgl1 libfuse2 wget xvfb \
-      #      libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
-      #      libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 \
-      #      libqt5svg5 libqt5svg5-dev python3-pyqt5.qtsvg
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libfuse2 wget xvfb \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 \
+            libqt5svg5 libqt5svg5-dev python3-pyqt5.qtsvg
 
       - name: Install Python dependencies
         if: matrix.name != 'linux-arm64'
@@ -64,94 +64,94 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller pillow
 
-      #- name: Install Python dependencies (Linux ARM)
-      #  if: matrix.name == 'linux-arm64'
-      #  run: |
-      #    sudo apt-get install -y python3-pyqt5 python3-venv
-      #    /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
-      #    echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      #    grep -viE '^[[:space:]]*pyqt5' requirements.txt > requirements-arm.txt || true
-      #    "$RUNNER_TEMP/venv/bin/pip" install -r requirements-arm.txt pyinstaller pillow
+      - name: Install Python dependencies (Linux ARM)
+        if: matrix.name == 'linux-arm64'
+        run: |
+          sudo apt-get install -y python3-pyqt5 python3-pyqt5.qtsvg python3-venv
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          grep -viE '^[[:space:]]*pyqt5' requirements.txt > requirements-arm.txt || true
+          "$RUNNER_TEMP/venv/bin/pip" install -r requirements-arm.txt pyinstaller pillow
 
       # ---------- Windows ----------
-      #- name: Generate Windows Icon
-      #  if: runner.os == 'Windows'
-      #  run: |
-      #    python -c "from PIL import Image; img = Image.open('assets/icon.png'); img.save('assets/icon.ico', format='ICO', sizes=[(256,256), (128,128), (64,64), (48,48), (32,32), (16,16)])"
-      
-      #- name: Build Windows
-      #  if: runner.os == 'Windows'
-      #  run: |
-      #    pyinstaller --onefile --windowed --paths="src" --add-data "src/style.qss;." --name="${{ env.APP_NAME }}" --icon="assets/icon.ico" src/main.py
+      - name: Generate Windows Icon
+        if: runner.os == 'Windows'
+        run: |
+          python -c "from PIL import Image; img = Image.open('assets/icon.png'); img.save('assets/icon.ico', format='ICO', sizes=[(256,256), (128,128), (64,64), (48,48), (32,32), (16,16)])"
 
-      #- name: Install Inno Setup
-      #  if: runner.os == 'Windows'
-      #  shell: pwsh
-      #  run: |
-      #    if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y }
-      #    "${env:ProgramFiles(x86)}\Inno Setup 6" >> $env:GITHUB_PATH
+      - name: Build Windows
+        if: runner.os == 'Windows'
+        run: |
+          pyinstaller --onefile --windowed --hidden-import=PyQt5.QtSvg --paths="src" --add-data "src/style.qss;." --add-data "assets;assets" --name="${{ env.APP_NAME }}" --icon="assets/icon.ico" src/main.py
 
-      #- name: Package Windows Installer
-      #  if: runner.os == 'Windows'
-      #  shell: pwsh
-      #  run: |
-      #    mkdir release
-      #    $iss = @"
-      #    [Setup]
-      #    AppName=${{ env.APP_NAME }}
-      #    AppVersion=${{ env.APP_VERSION }}
-      #    DefaultDirName={autopf}\${{ env.APP_NAME }}
-      #    DefaultGroupName=${{ env.APP_NAME }}
-      #    OutputDir=release
-      #    OutputBaseFilename=${{ env.APP_NAME }}-${{ matrix.name }}-Setup
-      #    SetupIconFile=assets\icon.ico
-      #    Compression=lzma2
-      #    SolidCompression=yes
-      #    ArchitecturesAllowed=x64compatible
-      #    ArchitecturesInstallIn64BitMode=x64compatible
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y }
+          "${env:ProgramFiles(x86)}\Inno Setup 6" >> $env:GITHUB_PATH
 
-      #    [Files]
-      #    Source: "dist\${{ env.APP_NAME }}.exe"; DestDir: "{app}"; Flags: ignoreversion
+      - name: Package Windows Installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release
+          $iss = @"
+          [Setup]
+          AppName=${{ env.APP_NAME }}
+          AppVersion=${{ env.APP_VERSION }}
+          DefaultDirName={autopf}\${{ env.APP_NAME }}
+          DefaultGroupName=${{ env.APP_NAME }}
+          OutputDir=release
+          OutputBaseFilename=${{ env.APP_NAME }}-${{ matrix.name }}-Setup
+          SetupIconFile=assets\icon.ico
+          Compression=lzma2
+          SolidCompression=yes
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
 
-      #    [Icons]
-      #    Name: "{group}\${{ env.APP_NAME }}"; Filename: "{app}\${{ env.APP_NAME }}.exe"
-      #    Name: "{autodesktop}\${{ env.APP_NAME }}"; Filename: "{app}\${{ env.APP_NAME }}.exe"
+          [Files]
+          Source: "dist\${{ env.APP_NAME }}.exe"; DestDir: "{app}"; Flags: ignoreversion
 
-      #    [Run]
-      #    Filename: "{app}\${{ env.APP_NAME }}.exe"; Description: "Abrir ${{ env.APP_NAME }}"; Flags: nowait postinstall skipifsilent
-      #    "@
-      #    Set-Content -Path "installer.iss" -Value $iss
-      #    iscc installer.iss
+          [Icons]
+          Name: "{group}\${{ env.APP_NAME }}"; Filename: "{app}\${{ env.APP_NAME }}.exe"
+          Name: "{autodesktop}\${{ env.APP_NAME }}"; Filename: "{app}\${{ env.APP_NAME }}.exe"
+
+          [Run]
+          Filename: "{app}\${{ env.APP_NAME }}.exe"; Description: "Launch ${{ env.APP_NAME }}"; Flags: nowait postinstall skipifsilent
+          "@
+          Set-Content -Path "installer.iss" -Value $iss
+          iscc installer.iss
 
       # ---------- Linux ----------
-      #- name: Build Linux
-      #  if: runner.os == 'Linux'
-      #  run: |
-      #    pyinstaller --onefile --windowed --hidden-import=PyQt5.QtSvg --paths="src" --add-data "src/style.qss:." --name="${{ env.APP_NAME }}" src/main.py
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: |
+          pyinstaller --onefile --windowed --hidden-import=PyQt5.QtSvg --paths="src" --add-data "src/style.qss:." --add-data "assets:assets" --name="${{ env.APP_NAME }}" src/main.py
 
-      #- name: Package Linux AppImage
-      #  if: runner.os == 'Linux'
-      #  run: |
-      #    mkdir -p AppDir/usr/bin release
-      #    cp "dist/${{ env.APP_NAME }}" "AppDir/usr/bin/${{ env.APP_NAME }}"
-      #    cp "assets/icon.png" "AppDir/${{ env.APP_NAME }}.png"
-      #    cat <<EOF > AppDir/${{ env.APP_NAME }}.desktop
-      #    [Desktop Entry]
-      #    Name=${{ env.APP_NAME }}
-      #    Exec=${{ env.APP_NAME }}
-      #    Icon=${{ env.APP_NAME }}
-      #    Type=Application
-      #    Categories=Game;
-      #    EOF
-      #    cat <<EOF > AppDir/AppRun
-      #    #!/bin/sh
-      #    HERE="\$(dirname "\$(readlink -f "\${0}")")"
-      #    exec "\${HERE}/usr/bin/${{ env.APP_NAME }}" "\$@"
-      #    EOF
-      #    chmod +x AppDir/AppRun
-      #    wget -q "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage" -O appimagetool
-      #    chmod +x appimagetool
-      #    ARCH=${{ matrix.arch }} ./appimagetool --appimage-extract-and-run AppDir "release/${{ env.APP_NAME }}-${{ matrix.name }}.AppImage"
+      - name: Package Linux AppImage
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p AppDir/usr/bin release
+          cp "dist/${{ env.APP_NAME }}" "AppDir/usr/bin/${{ env.APP_NAME }}"
+          cp "assets/icon.png" "AppDir/${{ env.APP_NAME }}.png"
+          cat <<EOF > AppDir/${{ env.APP_NAME }}.desktop
+          [Desktop Entry]
+          Name=${{ env.APP_NAME }}
+          Exec=${{ env.APP_NAME }}
+          Icon=${{ env.APP_NAME }}
+          Type=Application
+          Categories=Game;
+          EOF
+          cat <<EOF > AppDir/AppRun
+          #!/bin/sh
+          HERE="\$(dirname "\$(readlink -f "\${0}")")"
+          exec "\${HERE}/usr/bin/${{ env.APP_NAME }}" "\$@"
+          EOF
+          chmod +x AppDir/AppRun
+          wget -q "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch }}.AppImage" -O appimagetool
+          chmod +x appimagetool
+          ARCH=${{ matrix.arch }} ./appimagetool --appimage-extract-and-run AppDir "release/${{ env.APP_NAME }}-${{ matrix.name }}.AppImage"
 
       # ---------- macOS ----------
       - name: Generate macOS Icon
@@ -173,7 +173,7 @@ jobs:
       - name: Build macOS
         if: runner.os == 'macOS'
         run: |
-          pyinstaller --windowed --paths="src" --add-data "src/style.qss:." --name="${{ env.APP_NAME }}" --icon="assets/icon.icns" src/main.py
+          pyinstaller --windowed --hidden-import=PyQt5.QtSvg --paths="src" --add-data "src/style.qss:." --add-data "assets:assets" --name="${{ env.APP_NAME }}" --icon="assets/icon.icns" src/main.py
 
       - name: Package macOS DMG
         if: runner.os == 'macOS'
@@ -193,28 +193,29 @@ jobs:
             "release/${{ env.APP_NAME }}-${{ matrix.name }}.dmg" \
             "dist/${{ env.APP_NAME }}.app"
 
-      #- name: Smoke Test Windows
-      #  if: runner.os == 'Windows'
-      #  shell: pwsh
-      #  run: |
-      #    $proc = Start-Process -FilePath "dist\${{ env.APP_NAME }}.exe" -PassThru
-      #    Start-Sleep -Seconds 10
-      #    if ($proc.HasExited) { throw "O executavel fechou com codigo $($proc.ExitCode)" }
-      #    $erro = Get-Process -Name "${{ env.APP_NAME }}" | Where-Object { $_.MainWindowTitle -like "*exception*" }
-      #    Get-Process -Name "${{ env.APP_NAME }}" | Stop-Process -Force
-      #    if ($erro) { throw "O app abriu uma janela de erro" }
+      # ---------- Smoke Tests ----------
+      - name: Smoke Test Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath "dist\${{ env.APP_NAME }}.exe" -PassThru
+          Start-Sleep -Seconds 10
+          if ($proc.HasExited) { throw "O executavel fechou com codigo $($proc.ExitCode)" }
+          $erro = Get-Process -Name "${{ env.APP_NAME }}" | Where-Object { $_.MainWindowTitle -like "*exception*" }
+          Get-Process -Name "${{ env.APP_NAME }}" | Stop-Process -Force
+          if ($erro) { throw "O app abriu uma janela de erro" }
 
-      #- name: Smoke Test Linux
-      #  if: runner.os == 'Linux'
-      #  run: |
-      #    xvfb-run -a ./release/${{ env.APP_NAME }}-${{ matrix.name }}.AppImage --appimage-extract-and-run &
-      #    PID=$!
-      #    sleep 10
-      #    if ! kill -0 $PID 2>/dev/null; then
-      #      echo "O AppImage fechou inesperadamente!"
-      #      exit 1
-      #    fi
-      #    kill $PID || true
+      - name: Smoke Test Linux
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a ./release/${{ env.APP_NAME }}-${{ matrix.name }}.AppImage --appimage-extract-and-run &
+          PID=$!
+          sleep 10
+          if ! kill -0 $PID 2>/dev/null; then
+            echo "O AppImage fechou inesperadamente!"
+            exit 1
+          fi
+          kill $PID || true
 
       - name: Smoke Test macOS
         if: runner.os == 'macOS'
@@ -234,3 +235,21 @@ jobs:
           name: ${{ env.APP_NAME }}-${{ matrix.name }}
           path: release/*
           if-no-files-found: error
+
+  publicar-release:
+    needs: compilar
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-releases
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: all-releases/*
+          draft: true
+          generate_release_notes: true

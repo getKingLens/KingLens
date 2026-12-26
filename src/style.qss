@@ -93,10 +93,6 @@ QFrame, QLabel {
     border-radius: 6px;
 }
 
-[class~="rounded-sm"] {
-    border-radius: 2px;
-}
-
 [class~="rounded-tl-lg"] {
     border-top-left-radius: 8px;
 }

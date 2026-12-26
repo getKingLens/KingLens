@@ -11,9 +11,9 @@ KEY = "move_labels"
 
 DEFAULT_LABELS = [
     {"name": "Best", "symbol": "★", "min_accuracy": 0, "best_only": True, "color": "#22c55e"},
-    {"name": "Excellent", "symbol": "!", "min_accuracy": 95, "best_only": False, "color": "#10b981"},
-    {"name": "Good", "symbol": "✓", "min_accuracy": 80, "best_only": False, "color": "#60a5fa"},
-    {"name": "Inaccuracy", "symbol": "?!", "min_accuracy": 60, "best_only": False, "color": "#facc15"},
+    {"name": "Great", "symbol": "!", "min_accuracy": 90, "best_only": False, "color": "#10b981"},
+    {"name": "Good", "symbol": "✓", "min_accuracy": 75, "best_only": False, "color": "#60a5fa"},
+    {"name": "Inaccuracy", "symbol": "?!", "min_accuracy": 50, "best_only": False, "color": "#facc15"},
     {"name": "Mistake", "symbol": "?", "min_accuracy": 35, "best_only": False, "color": "#f97316"},
     {"name": "Blunder", "symbol": "??", "min_accuracy": 0, "best_only": False, "color": "#ef4444"},
 ]
@@ -23,9 +23,8 @@ def load_labels():
     raw = QSettings("JProMi", "KingLens").value(KEY, "", type=str)
     try:
         labels = json.loads(raw)
-        # completa campos que faltarem
         return [{**DEFAULT_LABELS[-1], **item} for item in labels]
-    except (ValueError, TypeError):  # nunca salvo, ou JSON estragado
+    except (ValueError, TypeError):
         return [dict(item) for item in DEFAULT_LABELS]
 
 

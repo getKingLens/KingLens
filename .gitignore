@@ -7,3 +7,7 @@ tailwind_qt.py
 dev.py
 makefile
 create-dmg-main/
+.DS_Store
+*.DS_Store
+site/
+makefile
